@@ -4,6 +4,9 @@ import ProductModel from "../app/Models/ProductModel.js";
 import PetModel from "../app/Models/PetModel.js";
 import OrderModel from "../app/Models/OrderModel.js";
 import OrderItemModel from "../app/Models/OrderItemModel.js";
+import RoomModel from "../app/Models/RoomModel.js";
+import UserRoomModel from "../app/Models/UserRoomModel.js";
+import ChatMessageModel from "../app/Models/ChatMessageModel.js";
 
 export default function initRelations() {
     UserModel.hasMany(AddressModel, {
@@ -55,5 +58,40 @@ export default function initRelations() {
     OrderItemModel.belongsTo(ProductModel, {
         foreignKey: "id_product",
         as: "product"
+    });
+
+    UserModel.belongsToMany(RoomModel, {
+        through: UserRoomModel,
+        foreignKey: "id_user",
+        as: "rooms"
+    });
+    RoomModel.belongsToMany(UserModel, {
+        through: UserRoomModel,
+        foreignKey: "id_room",
+        as: "members"
+    });
+    RoomModel.hasMany(ChatMessageModel, {
+        foreignKey: "id_room",
+        as: "messages"
+    });
+    ChatMessageModel.belongsTo(RoomModel, {
+        foreignKey: "id_room",
+        as: "room"
+    });
+    UserModel.hasMany(ChatMessageModel, {
+        foreignKey: "id_user",
+        as: "chatMessages"
+    });
+    ChatMessageModel.belongsTo(UserModel, {
+        foreignKey: "id_user",
+        as: "author"
+    });
+    UserRoomModel.belongsTo(RoomModel, {
+        foreignKey: "id_room",
+        as: "room"
+    });
+    UserRoomModel.belongsTo(UserModel, {
+        foreignKey: "id_user",
+        as: "user"
     });
 }

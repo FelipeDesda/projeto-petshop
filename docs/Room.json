@@ -1,0 +1,62 @@
+{
+  "paths": {
+    "/rooms": {
+      "get": {
+        "summary": "Lista todas as salas de chat",
+        "parameters": [
+          { "name": "page", "in": "query", "schema": { "type": "integer" } },
+          { "name": "limit", "in": "query", "schema": { "type": "integer" } }
+        ],
+        "responses": { "200": { "description": "Salas listadas" }, "401": { "description": "Não autorizado" } }
+      },
+      "post": {
+        "summary": "Cria uma nova sala (admin)",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["name"],
+                "properties": {
+                  "name": { "type": "string", "example": "Sala Geral" },
+                  "description": { "type": "string", "example": "Sala para todos os usuários" }
+                }
+              }
+            }
+          }
+        },
+        "responses": { "201": { "description": "Sala criada" }, "401": { "description": "Não autorizado" }, "403": { "description": "Sem permissão" } }
+      }
+    },
+    "/rooms/{id}": {
+      "get": {
+        "summary": "Busca uma sala pelo id",
+        "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "integer" } }],
+        "responses": { "200": { "description": "Sala encontrada" }, "404": { "description": "Sala não encontrada" } }
+      },
+      "put": {
+        "summary": "Atualiza uma sala (admin)",
+        "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "integer" } }],
+        "responses": { "200": { "description": "Sala atualizada" }, "403": { "description": "Sem permissão" } }
+      },
+      "delete": {
+        "summary": "Remove uma sala (admin)",
+        "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "integer" } }],
+        "responses": { "204": { "description": "Sala removida" }, "403": { "description": "Sem permissão" } }
+      }
+    },
+    "/rooms/{id}/join": {
+      "post": {
+        "summary": "Entrar em uma sala",
+        "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "integer" } }],
+        "responses": { "200": { "description": "Usuário entrou na sala" }, "404": { "description": "Sala não encontrada" } }
+      },
+      "delete": {
+        "summary": "Sair de uma sala",
+        "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "integer" } }],
+        "responses": { "200": { "description": "Usuário saiu da sala" } }
+      }
+    }
+  }
+}

@@ -2,7 +2,6 @@
  * Arquivo principal de rotas da aplicação.
  * Define todas as rotas da API REST e servindo de arquivos estáticos.
  */
-
 import { Router } from 'express';
 import express from 'express';
 import path from 'path';
@@ -15,9 +14,13 @@ import addressRouter from './apis/addressRouter.js';
 import productRouter from './apis/productRouter.js';
 import petRouter from './apis/petRouter.js';
 import orderRouter from './apis/orderRouter.js';
+import roomRouter from './apis/roomRouter.js';
+import meRouter from './apis/meRouter.js';
 import fileUpload from 'express-fileupload';
 import swaggerUi from 'swagger-ui-express';
 import LoginController from '../app/Http/Controllers/LoginController.js';
+import LogoutController from '../app/Http/Controllers/LogoutController.js';
+import MetricsController from '../app/Http/Controllers/MetricsController.js';
 import AuthMiddleware from '../app/Http/Middlewares/AuthMiddleware.js';
 import SwaggerDoc from '../app/Http/SwaggerDoc.js';
 
@@ -25,19 +28,16 @@ const router = Router();
 
 /**
  * Middleware para parsear requisições com Content-Type: application/json
- * Permite receber e processar dados JSON no body das requisições
  */
 router.use(express.json());
 
 /**
  * Middleware para parsear requisições com Content-Type: application/x-www-form-urlencoded
- * Permite receber dados enviados por formulários HTML tradicionais
  */
 router.use(express.urlencoded({ extended: true }));
 
 /**
  * Middleware para upload de arquivos
- * Adiciona suporte a multipart/form-data para envio de arquivos
  */
 router.use(fileUpload());
 
@@ -55,14 +55,11 @@ router.get('/', ListFilesController);
 
 /**
  * Middleware para servir arquivos estáticos da pasta 'public'
- * Qualquer arquivo em public/ será acessível diretamente
- * Ex: public/teste.css será acessível em /teste.css
  */
 router.use(express.static(path.join(CONSTANTS.DIR, 'public')));
 
 /**
  * Rota de documentação Swagger
- * Usa swagger-ui-express com o spec gerado pelo DocSwaggerController.
  */
 router.use('/docs', swaggerUi.serve, swaggerUi.setup(SwaggerDoc()));
 
@@ -75,8 +72,14 @@ router.use('/docs', swaggerUi.serve, swaggerUi.setup(SwaggerDoc()));
 /** Login */
 router.post('/login', LoginController);
 
-/** Router para clientes */
-router.use("/users", AuthMiddleware, userRouter);
+/** Logout */
+router.get('/logout', LogoutController);
+
+/** Métricas Prometheus */
+router.get('/metrics', MetricsController);
+
+/** Router para usuários (POST /users é público para cadastro) */
+router.use("/users", userRouter);
 
 /** Router para endereços */
 router.use("/addresses", AuthMiddleware, addressRouter);
@@ -90,10 +93,14 @@ router.use("/pets", AuthMiddleware, petRouter);
 /** Router para pedidos */
 router.use("/orders", AuthMiddleware, orderRouter);
 
+/** Router para salas de chat */
+router.use("/rooms", AuthMiddleware, roomRouter);
+
+/** Router contextual do usuário autenticado */
+router.use("/me", AuthMiddleware, meRouter);
+
 /**
- * Fallback 404 para requisições não encontradas
- * Captura qualquer rota que não foi definida acima
- * e retorna um erro 404 apropriado
+ * Fallback 404
  */
 router.use(Return404Controller);
 
