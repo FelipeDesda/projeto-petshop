@@ -3,7 +3,6 @@ import path from 'path';
 
 export async function loadEvents(dir) {
     if (!fs.existsSync(dir)) return [];
-
     const results = [];
 
     function walkDir(currentDir) {
@@ -12,7 +11,9 @@ export async function loadEvents(dir) {
             const fullPath = path.join(currentDir, entry.name);
             if (entry.isDirectory()) {
                 walkDir(fullPath);
-            } else if (entry.isFile() && entry.name.endsWith('.js')) {
+                continue;
+            }
+            if (entry.isFile() && entry.name.endsWith('.js')) {
                 results.push(fullPath);
             }
         }
@@ -28,6 +29,5 @@ export async function loadEvents(dir) {
             events.push(event);
         }
     }
-
     return events;
 }
