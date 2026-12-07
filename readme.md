@@ -288,31 +288,22 @@ Exemplo de criação de pedido (requer autenticação):
 ```
 
 ## 8. Infraestrutura Docker
-
-Containers:
-
-- `nginx-container`: proxy reverso público na porta `8080`.
-- `nodeweb-container`: servidor Node.js privado, sem porta publicada no host.
-- `postgres-container`: banco PostgreSQL usado pela aplicação e publicado no host na porta `6789` para inspeção via Beekeeper Studio.
-- `redis-container`: cache Redis privado na rede backend.
-- `nodecli-container`: execução de comandos CLI via profile `cli`.
-
+Servicos (`docker-compose.yml`):
+- `nginx`: unico ponto de entrada HTTP, porta `8080`. `/api/` remove o prefixo e repassa ao `nodeweb`; `/socket.io/` (com Upgrade) vai ao `nodewebsocket`; o resto serve estaticos do `public-volume` (somente leitura). `/metrics` retorna 404 pelo Nginx.
+- `nodevitecompiler`: compilador Vite em modo watch, escreve no `public-volume`; sem rede.
+- `nodeweb`, `nodewebsocket` (`--exchange=notifications`), `nodeworker-save-message` e `nodeworker-sync-elastic` (`--queue=...`), `nodemcp` (porta `3010` publicada).
+- `nodecommand`: efemero, profile `cli` (`docker compose run --rm nodecommand migrate`).
+- `postgres`, `redis`, `elasticsearch` (single-node): sem `ports:`, acessiveis apenas pela `data-network`.
+- `rabbitmq` (management): so a `15672` (painel) e publicada, para inspecionar filas pelo navegador; a `5672` (AMQP) fica na `data-network`. Como a publicacao de portas nao funciona em redes `internal`, a `data-network` e uma bridge comum.
+- `prometheus` (scrape de `nodeweb_host:3000/metrics` pela `data-network`) e `grafana` (porta `3030`, datasource e dashboard provisionados em `docker/grafana/provisioning/`).
 Redes:
-
-- `frontend-network`: comunicação entre Nginx e Node.
-- `backend-network`: rede interna para Node, PostgreSQL e Redis.
-
-Persistência:
-
-- `postgres-volume`: dados do PostgreSQL.
-- `redis-volume`: dados do Redis.
-
+- `edge-network`: nginx, nodeweb, nodewebsocket, nodemcp, grafana.
+- `data-network`: nodeweb, nodewebsocket, nodemcp, workers, nodecommand, postgres, rabbitmq, elasticsearch, redis, prometheus, grafana. O Nginx nao participa.
+Volumes: `public`, `postgres`, `redis`, `rabbitmq`, `elasticsearch`, `prometheus`, `grafana` e `uploads` (storage/users).
 Imagens:
-
-- O Dockerfile do Node usa multi-stage build.
-- Dependências são instaladas antes da cópia do código para aproveitar cache de camadas.
+- O Dockerfile do Node usa multi-stage build e copia os 5 entrypoints, `app`, `bootstrap`, `database`, `routes`, `storage` e `utils` (sem `resources/` e `public/`). O `node-vite` tem Dockerfile proprio.
+- O entrypoint do `nodeweb` aguarda Postgres, RabbitMQ e Elasticsearch antes de migrar.
 - `.dockerignore` evita envio de `node_modules`, `.env`, logs e pastas de IDE ao daemon.
-
 ## 9. Bibliotecas
 
 - `express`: servidor HTTP e rotas REST.

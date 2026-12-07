@@ -1,48 +1,153 @@
+x-node-build: &node-build
+  context: .
+  dockerfile: docker/node-web/Dockerfile
+
+x-node-env: &node-env
+  POSTGRES_DB: ${POSTGRES_DB:-unifaat_dw}
+  POSTGRES_USER: ${POSTGRES_USER:-unifaat_user}
+  POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-unifaat_password}
+  POSTGRES_HOST: postgres_host
+  POSTGRES_PORT: 5432
+  NODE_WEB_PORT: 3000
+  WEBSOCKET_PORT: 3001
+  MCP_PORT: ${MCP_PORT:-3010}
+  JWT_SECRET: ${JWT_SECRET:-troque-este-segredo}
+  ADMIN_EMAIL: ${ADMIN_EMAIL:-admin@petshop.local}
+  ADMIN_PASSWORD: ${ADMIN_PASSWORD:-admin123}
+  REDIS_HOST: redis_host
+  REDIS_PORT: 6379
+  RABBITMQ_URL: amqp://${RABBITMQ_USER:-petshop}:${RABBITMQ_PASSWORD:-petshop_password}@rabbitmq_host:5672
+  ELASTICSEARCH_URL: http://elasticsearch_host:9200
+
 services:
-
-  #NODE WEB
-  nodeweb-container:
-    build:
-      context: .
-      dockerfile: docker/node-web/Dockerfile
-    depends_on:
-      - postgres-container
-      - redis-container
-    environment:
-      POSTGRES_DB: ${POSTGRES_DB:-unifaat_dw}
-      POSTGRES_USER: ${POSTGRES_USER:-unifaat_user}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-unifaat_password}
-      POSTGRES_HOST: postgres_host
-      POSTGRES_PORT: 5432
-      NODE_WEB_PORT: 3000
-      JWT_SECRET: ${JWT_SECRET:-troque-este-segredo}
-      ADMIN_EMAIL: ${ADMIN_EMAIL:-admin@petshop.local}
-      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-admin123}
-      REDIS_HOST: redis_host
-      REDIS_PORT: 6379
-    restart: unless-stopped
-    networks:
-      backend-network:
-        aliases:
-            - nodeweb_host
-      frontend-network:
-        aliases:
-            - nodeweb_host
-
-  #NGINX
-  nginx-container:
+  # NGINX: unico ponto de entrada HTTP (edge-network). Nao participa da data-network.
+  nginx:
     build:
       context: .
       dockerfile: docker/nginx/Dockerfile
     ports:
       - "8080:80"
     depends_on:
-      - nodeweb-container
+      - nodeweb
+      - nodewebsocket
+    volumes:
+      - public-volume:/var/www/public:ro
+    restart: unless-stopped
     networks:
-      - frontend-network
+      - edge-network
 
-  #POSTGRES
-  postgres-container:
+  # VITE: compila os assets e escreve no public-volume. Sem rede.
+  nodevitecompiler:
+    build:
+      context: .
+      dockerfile: docker/node-vite/Dockerfile
+    command: ["npx", "vite", "build", "--watch"]
+    volumes:
+      - public-volume:/app/dist
+    network_mode: none
+    restart: unless-stopped
+
+  nodeweb:
+    build: *node-build
+    image: petshop-node
+    depends_on:
+      - postgres
+      - rabbitmq
+      - elasticsearch
+      - redis
+    environment: *node-env
+    volumes:
+      - uploads-volume:/app/storage/users
+    restart: unless-stopped
+    networks:
+      edge-network:
+        aliases:
+          - nodeweb_host
+      data-network:
+        aliases:
+          - nodeweb_host
+
+  nodewebsocket:
+    build: *node-build
+    image: petshop-node
+    command: ["node", "_websocket.js", "--exchange=notifications"]
+    depends_on:
+      - rabbitmq
+      - redis
+      - postgres
+    environment: *node-env
+    restart: unless-stopped
+    networks:
+      edge-network:
+        aliases:
+          - nodewebsocket_host
+      data-network:
+        aliases:
+          - nodewebsocket_host
+
+  nodeworker-save-message:
+    build: *node-build
+    image: petshop-node
+    command: ["node", "_worker.js", "--queue=save-message"]
+    depends_on:
+      - rabbitmq
+      - postgres
+    environment: *node-env
+    restart: unless-stopped
+    networks:
+      - data-network
+
+  nodeworker-sync-elastic:
+    build: *node-build
+    image: petshop-node
+    command: ["node", "_worker.js", "--queue=sync-elastic"]
+    depends_on:
+      - rabbitmq
+      - elasticsearch
+      - postgres
+    environment: *node-env
+    restart: unless-stopped
+    networks:
+      - data-network
+
+  nodemcp:
+    build: *node-build
+    image: petshop-node
+    command: ["node", "_mcp.js"]
+    depends_on:
+      - postgres
+      - redis
+      - elasticsearch
+      - rabbitmq
+    environment: *node-env
+    ports:
+      - "${MCP_PORT:-3010}:${MCP_PORT:-3010}"
+    restart: unless-stopped
+    networks:
+      edge-network:
+        aliases:
+          - nodemcp_host
+      data-network:
+        aliases:
+          - nodemcp_host
+
+  # CLI efemero: docker compose run --rm nodecommand <comando>
+  nodecommand:
+    build: *node-build
+    image: petshop-node
+    profiles:
+      - cli
+    entrypoint: ["node", "_command.js"]
+    depends_on:
+      - postgres
+      - redis
+    environment: *node-env
+    volumes:
+      - uploads-volume:/app/storage/users
+    networks:
+      - data-network
+
+  postgres:
     image: postgres:18-alpine
     restart: unless-stopped
     environment:
@@ -50,61 +155,95 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-unifaat_password}
       POSTGRES_DB: ${POSTGRES_DB:-unifaat_dw}
       TZ: America/Sao_Paulo
-    ports:
-      - "6789:5432"
     volumes:
       - postgres-volume:/var/lib/postgresql
     networks:
-      backend-network:
+      data-network:
         aliases:
           - postgres_host
-      frontend-network:
 
-  #REDIS CACHE
-  redis-container:
+  # Somente a 15672 (painel de gerenciamento) e publicada; a 5672 (AMQP) fica na data-network.
+  rabbitmq:
+    image: rabbitmq:4-management-alpine
+    restart: unless-stopped
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER:-petshop}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:-petshop_password}
+    ports:
+      - "15672:15672"
+    volumes:
+      - rabbitmq-volume:/var/lib/rabbitmq
+    networks:
+      data-network:
+        aliases:
+          - rabbitmq_host
+
+  elasticsearch:
+    image: docker.elastic.co/elasticsearch/elasticsearch:9.0.0
+    restart: unless-stopped
+    environment:
+      discovery.type: single-node
+      xpack.security.enabled: "false"
+      ES_JAVA_OPTS: -Xms512m -Xmx512m
+    volumes:
+      - elasticsearch-volume:/usr/share/elasticsearch/data
+    networks:
+      data-network:
+        aliases:
+          - elasticsearch_host
+
+  redis:
     image: redis:8-alpine
     restart: unless-stopped
     command: ["redis-server", "--appendonly", "yes"]
     volumes:
       - redis-volume:/data
     networks:
-      backend-network:
+      data-network:
         aliases:
           - redis_host
 
-  #NODE CLI
-  nodecli-container:
-    build:
-      context: .
-      dockerfile: docker/node-web/Dockerfile
+  prometheus:
+    image: prom/prometheus:latest
+    restart: unless-stopped
+    volumes:
+      - ./docker/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus-volume:/prometheus
     depends_on:
-      - postgres-container
-      - redis-container
-    environment:
-      POSTGRES_DB: ${POSTGRES_DB:-unifaat_dw}
-      POSTGRES_USER: ${POSTGRES_USER:-unifaat_user}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-unifaat_password}
-      POSTGRES_HOST: postgres_host
-      POSTGRES_PORT: 5432
-      NODE_WEB_PORT: 3000
-      JWT_SECRET: ${JWT_SECRET:-troque-este-segredo}
-      ADMIN_EMAIL: ${ADMIN_EMAIL:-admin@petshop.local}
-      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-admin123}
-      REDIS_HOST: redis_host
-      REDIS_PORT: 6379
-    profiles:
-      - cli
-    command: ["node", "command.js"]
+      - nodeweb
     networks:
-      backend-network:
+      data-network:
+        aliases:
+          - prometheus_host
+
+  grafana:
+    image: grafana/grafana:latest
+    restart: unless-stopped
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_PASSWORD:-admin}
+    ports:
+      - "${GRAFANA_PORT:-3030}:3000"
+    volumes:
+      - grafana-volume:/var/lib/grafana
+      - ./docker/grafana/provisioning:/etc/grafana/provisioning:ro
+    depends_on:
+      - prometheus
+    networks:
+      - edge-network
+      - data-network
 
 networks:
-  frontend-network:
+  edge-network:
     driver: bridge
-  backend-network:
+  data-network:
     driver: bridge
-    internal: true
 
 volumes:
+  public-volume:
+  uploads-volume:
   postgres-volume:
   redis-volume:
+  rabbitmq-volume:
+  elasticsearch-volume:
+  prometheus-volume:
+  grafana-volume:
