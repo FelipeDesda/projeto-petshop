@@ -9,6 +9,7 @@ import { useAxios } from "../hooks/useAxios";
 import type { ChatSocket } from "../types";
 
 const TYPING_IDLE_MS = 2000;
+const HISTORY_LIMIT = 20;
 
 interface DisplayMessage {
     key: string;
@@ -32,8 +33,11 @@ const ChatRoom = ({ roomId }: ChatRoomProps) => {
     const [text, setText] = useState<string>("");
 
     const history = useAxios(async (signal) => {
-        const { page } = await listMessages(roomId, 1, 20, { signal });
-        return page.data;
+        const { page: first } = await listMessages(roomId, 1, HISTORY_LIMIT, { signal });
+        const lastPage = Math.max(1, Math.ceil(first.total / HISTORY_LIMIT));
+        if (lastPage === 1) return first.data;
+        const { page: last } = await listMessages(roomId, lastPage, HISTORY_LIMIT, { signal });
+        return last.data;
     }, [roomId]);
 
     const historyMessages: DisplayMessage[] = (history.data ?? []).map(({ id, id_user, text: messageText, author }) => ({
