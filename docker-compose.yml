@@ -5,18 +5,18 @@ x-node-build: &node-build
 x-node-env: &node-env
   POSTGRES_DB: ${POSTGRES_DB:-unifaat_dw}
   POSTGRES_USER: ${POSTGRES_USER:-unifaat_user}
-  POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-unifaat_password}
+  POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?defina POSTGRES_PASSWORD no .env}
   POSTGRES_HOST: postgres_host
   POSTGRES_PORT: 5432
   NODE_WEB_PORT: 3000
   WEBSOCKET_PORT: 3001
   MCP_PORT: ${MCP_PORT:-3010}
-  JWT_SECRET: ${JWT_SECRET:-troque-este-segredo}
+  JWT_SECRET: ${JWT_SECRET:?defina JWT_SECRET no .env}
   ADMIN_EMAIL: ${ADMIN_EMAIL:-admin@petshop.local}
-  ADMIN_PASSWORD: ${ADMIN_PASSWORD:-admin123}
+  ADMIN_PASSWORD: ${ADMIN_PASSWORD:?defina ADMIN_PASSWORD no .env}
   REDIS_HOST: redis_host
   REDIS_PORT: 6379
-  RABBITMQ_URL: amqp://${RABBITMQ_USER:-petshop}:${RABBITMQ_PASSWORD:-petshop_password}@rabbitmq_host:5672
+  RABBITMQ_URL: amqp://${RABBITMQ_USER:-petshop}:${RABBITMQ_PASSWORD:?defina RABBITMQ_PASSWORD no .env}@rabbitmq_host:5672
   ELASTICSEARCH_URL: http://elasticsearch_host:9200
 
 services:
@@ -152,7 +152,7 @@ services:
     restart: unless-stopped
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-unifaat_user}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-unifaat_password}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?defina POSTGRES_PASSWORD no .env}
       POSTGRES_DB: ${POSTGRES_DB:-unifaat_dw}
       TZ: America/Sao_Paulo
     volumes:
@@ -168,7 +168,7 @@ services:
     restart: unless-stopped
     environment:
       RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER:-petshop}
-      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:-petshop_password}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:?defina RABBITMQ_PASSWORD no .env}
     ports:
       - "15672:15672"
     volumes:
@@ -220,7 +220,7 @@ services:
     image: grafana/grafana:latest
     restart: unless-stopped
     environment:
-      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_PASSWORD:-admin}
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_PASSWORD:?defina GRAFANA_PASSWORD no .env}
     ports:
       - "${GRAFANA_PORT:-3030}:3000"
     volumes:
