@@ -1,4 +1,4 @@
-import ProductModel from "../../../Models/ProductModel.js";
+import ProductService from "../../../Services/ProductService.js";
 
 export default async function CreateProductController(request, response) {
     try {
@@ -14,7 +14,7 @@ export default async function CreateProductController(request, response) {
             return response.status(400).json({ error });
         }
 
-        const product = await ProductModel.create({
+        const product = await ProductService.create({
             name,
             description: description || null,
             category,

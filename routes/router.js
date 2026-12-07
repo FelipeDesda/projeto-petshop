@@ -20,6 +20,7 @@ import fileUpload from 'express-fileupload';
 import swaggerUi from 'swagger-ui-express';
 import LoginController from '../app/Http/Controllers/LoginController.js';
 import LogoutController from '../app/Http/Controllers/LogoutController.js';
+import SearchProductController from "../app/Http/Controllers/ProductApi/SearchProductController.js";
 import MetricsController from '../app/Http/Controllers/MetricsController.js';
 import AuthMiddleware from '../app/Http/Middlewares/AuthMiddleware.js';
 import SwaggerDoc from '../app/Http/SwaggerDoc.js';
@@ -78,6 +79,8 @@ router.get('/logout', LogoutController);
 /** Métricas Prometheus */
 router.get('/metrics', MetricsController);
 
+/** Busca de produtos (Elasticsearch) */
+router.get("/search/products", AuthMiddleware, SearchProductController);
 /** Router para usuários (POST /users é público para cadastro) */
 router.use("/users", userRouter);
 

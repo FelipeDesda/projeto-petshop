@@ -18,4 +18,13 @@ export default class MessageService {
         const next = rows.length === limit ? page + 1 : null;
         return { page, limit, total, next, data: rows };
     }
+    static async listLatest(roomId, limit = 10) {
+        const rows = await ChatMessageModel.findAll({
+            where: { id_room: roomId },
+            include: [{ model: UserModel, as: "author", attributes: { exclude: ["password"] } }],
+            order: [["id", "DESC"]],
+            limit
+        });
+        return rows.reverse();
+    }
 }

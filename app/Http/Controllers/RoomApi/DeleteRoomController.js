@@ -1,13 +1,10 @@
-import RoomModel from "../../../Models/RoomModel.js";
-
+import RoomService from "../../../Services/RoomService.js";
 export default async function DeleteRoomController(request, response) {
     try {
-        const { id } = request.params;
-        const room = await RoomModel.findByPk(id);
+        const room = await RoomService.delete(request.params.id);
         if (!room) {
             return response.status(404).json({ error: "Room not found" });
         }
-        await room.destroy();
         return response.status(204).send();
     } catch (error) {
         console.error(error);

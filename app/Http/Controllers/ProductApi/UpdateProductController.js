@@ -1,4 +1,4 @@
-import ProductModel from "../../../Models/ProductModel.js";
+import ProductService from "../../../Services/ProductService.js";
 
 export default async function UpdateProductController(request, response) {
     try {
@@ -12,20 +12,17 @@ export default async function UpdateProductController(request, response) {
             return response.status(400).json({ error: "price must be greater than zero and stock must be non-negative" });
         }
 
-        const product = await ProductModel.findByPk(request.params.id);
-
-        if (!product) {
+        const existing = await ProductService.findById(request.params.id);
+        if (!existing) {
             return response.status(404).json({ error: "Product not found" });
         }
-
-        product.name = name;
-        product.description = description || null;
-        product.category = category;
-        product.price = Number(price);
-        product.stock = Number(stock);
-
-        await product.save();
-
+        const product = await ProductService.update(request.params.id, {
+            name,
+            description: description || null,
+            category,
+            price: Number(price),
+            stock: Number(stock)
+        });
         return response.json(product);
     } catch (error) {
         console.error(error);

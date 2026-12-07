@@ -1,15 +1,10 @@
-import ProductModel from "../../../Models/ProductModel.js";
-
+import ProductService from "../../../Services/ProductService.js";
 export default async function DeleteProductController(request, response) {
     try {
-        const product = await ProductModel.findByPk(request.params.id);
-
-        if (!product) {
+        const count = await ProductService.delete(request.params.id);
+        if (!count) {
             return response.status(404).json({ error: "Product not found" });
         }
-
-        await product.destroy();
-
         return response.status(204).send();
     } catch (error) {
         console.error(error);
