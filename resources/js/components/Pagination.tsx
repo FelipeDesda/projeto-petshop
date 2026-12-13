@@ -7,15 +7,25 @@ interface PaginationProps {
 }
 
 export const Pagination = ({ page, next, total, onPrevious, onNext }: PaginationProps) => (
-    <nav aria-label="Paginação">
-        <button type="button" onClick={onPrevious} disabled={page <= 1}>
-            Anterior
+    <nav className="pagination" aria-label="Paginação">
+        <button
+            type="button"
+            className="btn btn-secondary btn-sm"
+            onClick={onPrevious}
+            disabled={page <= 1}
+        >
+            ← Anterior
         </button>
-        <span>
-            {" "}Página {page} ({total} registros){" "}
+        <span className="pagination-info">
+            Página {page} · {total} registro{total !== 1 ? "s" : ""}
         </span>
-        <button type="button" onClick={onNext} disabled={next === null}>
-            Próxima
+        <button
+            type="button"
+            className="btn btn-secondary btn-sm"
+            onClick={onNext}
+            disabled={next === null}
+        >
+            Próxima →
         </button>
     </nav>
 );

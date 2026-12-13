@@ -12,16 +12,32 @@ interface PageProps {
 export const Page = ({ title, children }: PageProps) => {
     const { data: me, error, isLoading } = useAxios((signal) => getMe({ signal }));
 
-    if (isLoading) return <p role="status">Carregando…</p>;
-    if (error) return <p role="alert">{error}</p>;
+    if (isLoading) {
+        return (
+            <div className="spinner-wrap" style={{ minHeight: "100vh" }} role="status">
+                <div className="spinner" />
+                <span>Carregando…</span>
+            </div>
+        );
+    }
+
+    if (error) {
+        return (
+            <div className="spinner-wrap" style={{ minHeight: "100vh" }}>
+                <p className="alert alert-error" role="alert">⚠ {error}</p>
+            </div>
+        );
+    }
 
     return (
-        <>
+        <div className="layout">
             <Header userName={me?.name} />
-            <main>
-                <h1>{title}</h1>
+            <main className="main-content">
+                <div className="section-header">
+                    <h1 className="section-title">{title}</h1>
+                </div>
                 {children}
             </main>
-        </>
+        </div>
     );
 };

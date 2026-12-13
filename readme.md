@@ -4,6 +4,8 @@
 | Nome | RA/Matrícula |
 | ---- | ------------ |
 | Felipe Damasceno | 6325128 |
+| Leonardo Contini | 6325054 |
+| Carollini Godoy | 3925000 |
 
 
 Documentação complementar: [`docs/modelo.md`](docs/modelo.md) (modelo de dados) e [`docs/arquitetura.md`](docs/arquitetura.md) (entrypoints, redes, portas e caminho da mensagem do chat).
@@ -74,7 +76,23 @@ Em segundo plano:
 docker compose up -d --build
 ```
 
-URL da API:
+Após subir, executar em sequência:
+
+```sh
+# Cria todas as tabelas e o usuário admin inicial
+docker compose --profile cli run --rm nodecommand migrate
+
+# Popula dados de teste (usuários, pets, produtos, salas, memberships)
+docker compose --profile cli run --rm nodecommand seed
+
+# Indexa todos os produtos e usuários no Elasticsearch
+docker compose --profile cli run --rm nodecommand reindex
+```
+
+> Usuário de teste criado pelo seed: `user1@seed.com` / `senha123`  
+> Usuário admin: `admin@petshop.local` / valor de `ADMIN_PASSWORD` no `.env`
+
+URL da aplicação:
 
 ```txt
 http://localhost:8080
@@ -88,31 +106,29 @@ http://localhost:8080/docs
 
 ## 4. Entrypoints e Commands
 
-Entrypoint do servidor web:
+Entrypoints:
+
+| Entrypoint | Serviço | Descrição |
+|------------|---------|-----------|
+| `_web.js` | `nodeweb` | Servidor HTTP REST |
+| `_websocket.js` | `nodewebsocket` | WebSocket (Socket.IO) |
+| `_worker.js --queue=save-message` | `nodeworker-save-message` | Worker fila save-message |
+| `_worker.js --queue=sync-elastic` | `nodeworker-sync-elastic` | Worker fila sync-elastic |
+| `_mcp.js` | `nodemcp` | Servidor MCP (porta 3010) |
+| `_command.js` | `nodecommand` (efêmero, profile `cli`) | CLI |
+
+Executar commands via Docker:
 
 ```sh
-node _web.js
+# Migrations
+docker compose --profile cli run --rm nodecommand migrate
+
+# Seed
+docker compose --profile cli run --rm nodecommand seed
+
+# Reindexação (despacha Jobs ao Elasticsearch via RabbitMQ)
+docker compose --profile cli run --rm nodecommand reindex
 ```
-
-Entrypoint de CLI:
-
-```sh
-node command.js
-```
-
-Executar migrations manualmente:
-
-```sh
-node command.js migrate
-```
-
-Via Docker:
-
-```sh
-docker compose --profile cli run --rm nodecli-container node command.js migrate
-```
-
-Ao subir o container web, o entrypoint também executa `node command.js migrate` antes de iniciar o servidor, para que `docker compose up --build` funcione em uma base limpa.
 
 ## 5. Entidades e Relacionamentos
 
@@ -302,7 +318,7 @@ Servicos (`docker-compose.yml`):
 - `nodeweb`, `nodewebsocket` (`--exchange=notifications`), `nodeworker-save-message` e `nodeworker-sync-elastic` (`--queue=...`), `nodemcp` (porta `3010` publicada).
 - `nodecommand`: efemero, profile `cli` (`docker compose run --rm nodecommand migrate`).
 - `postgres`, `redis`, `elasticsearch` (single-node): sem `ports:`, acessiveis apenas pela `data-network`.
-- `rabbitmq` (management): so a `15672` (painel) e publicada, para inspecionar filas pelo navegador; a `5672` (AMQP) fica na `data-network`. Como a publicacao de portas nao funciona em redes `internal`, a `data-network` e uma bridge comum.
+- `rabbitmq` (management): so a `15672` (painel) e publicada, para inspecionar filas pelo navegador; a `5672` (AMQP) fica na `data-network`. **Justificativa da porta 15672:** a porta AMQP (`5672`) não é publicada — fica exclusivamente na `data-network`. A porta `15672` (painel de gerenciamento web) é publicada apenas para permitir inspeção das filas durante o desenvolvimento/avaliação, o que é exigido como evidência do funcionamento dos workers (prova dos logs). Em produção essa porta seria removida. Como a publicação de portas não funciona em redes `internal`, a `data-network` é uma bridge comum.
 - `prometheus` (scrape de `nodeweb_host:3000/metrics` pela `data-network`) e `grafana` (porta `3030`, datasource e dashboard provisionados em `docker/grafana/provisioning/`).
 Redes:
 - `edge-network`: nginx, nodeweb, nodewebsocket, nodemcp, grafana.
@@ -326,39 +342,56 @@ Imagens:
 
 ## 10. Verificação e Evidências
 
-Validar containers:
+### Logs dos workers
+
+```sh
+docker compose logs nodeworker-save-message
+docker compose logs nodeworker-sync-elastic
+```
+
+### Redes
+
+```sh
+# Listar containers por rede
+docker network inspect projeto-petshop_edge-network
+docker network inspect projeto-petshop_data-network
+
+# Postgres, Elasticsearch e Redis NÃO alcançáveis pelo host
+nc -zv localhost 5432   # deve recusar
+nc -zv localhost 9200   # deve recusar
+nc -zv localhost 6379   # deve recusar
+
+# Nginx NÃO alcança o Postgres (não está na data-network)
+docker compose exec nginx nc -zv postgres_host 5432   # deve falhar
+
+# nodeweb alcança o Postgres (está nas duas redes)
+docker compose exec nodeweb nc -zv postgres_host 5432   # deve conectar
+```
+
+### MCP
+
+```sh
+# Listar tools
+curl -s -X POST http://localhost:3010/mcp \
+  -H "Content-Type: application/json" \
+  -d '{"jsonrpc":"2.0","id":1,"method":"tools/list","params":{}}' | jq .
+
+# Chamar uma tool
+curl -s -X POST http://localhost:3010/mcp \
+  -H "Content-Type: application/json" \
+  -d '{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"listar_salas","arguments":{}}}' | jq .
+```
+
+### Grafana
+
+Acesse `http://localhost:3030` (usuário `admin`, senha: valor de `GRAFANA_PASSWORD` no `.env`).  
+O painel **PetShop** mostra: requisições por segundo por rota, taxa de erro (4xx/5xx) e taxa de acerto do cache.
+
+### Validar containers
 
 ```sh
 docker compose ps
 ```
-
-Validar logs:
-
-```sh
-docker compose logs nodeweb-container
-docker compose logs nginx-container
-```
-
-Inspecionar rede:
-
-```sh
-docker inspect projeto-petshop_backend-network
-```
-
-Testar persistência:
-
-```sh
-docker compose restart postgres-container
-docker compose exec nodeweb-container node command.js migrate
-```
-
-O acesso à API ocorre pelo Nginx. Para inspeção do banco em ferramentas como Beekeeper Studio, o PostgreSQL está publicado em `localhost:6789`.
-
-Automação CI/CD:
-
-- Workflow: `.github/workflows/docker-build.yml`
-- O pipeline faz build das imagens Node e Nginx.
-- Se as variáveis/segredos `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_REGION`, `ECR_REGISTRY`, `ECR_NODE_REPOSITORY` e `ECR_NGINX_REPOSITORY` forem configurados no GitHub, o workflow também publica as imagens no Amazon ECR.
 
 ## 11. Troubleshooting e Limpeza
 

@@ -18,10 +18,12 @@ interface ProductFormState {
 
 const emptyForm: ProductFormState = { name: "", description: "", category: "", price: "", stock: "0" };
 
-const fetchProducts = (page: number, limit: number, signal: AbortSignal) => productsApi.list(page, limit, { signal });
+const fetchProducts = (page: number, limit: number, signal: AbortSignal) =>
+    productsApi.list(page, limit, { signal });
 
 const ProductsCrud = () => {
-    const { items, page, total, next, cache, error, isLoading, goNext, goPrevious, reload } = usePaginated(fetchProducts, 10);
+    const { items, page, total, next, cache, error, isLoading, goNext, goPrevious, reload } =
+        usePaginated(fetchProducts, 10);
     const [form, setForm] = useState<ProductFormState>(emptyForm);
     const [editingId, setEditingId] = useState<number | null>(null);
     const [isSaving, setIsSaving] = useState<boolean>(false);
@@ -41,7 +43,7 @@ const ProductsCrud = () => {
             description: product.description ?? "",
             category: product.category,
             price: String(product.price),
-            stock: String(product.stock)
+            stock: String(product.stock),
         });
     };
 
@@ -84,40 +86,71 @@ const ProductsCrud = () => {
 
     return (
         <>
-            <form onSubmit={handleSubmit}>
-                <input name="name" placeholder="Nome" value={form.name} onChange={handleChange} required />
-                <input name="description" placeholder="Descrição" value={form.description} onChange={handleChange} />
-                <input name="category" placeholder="Categoria" value={form.category} onChange={handleChange} required />
-                <input name="price" type="number" step="0.01" min="0" placeholder="Preço" value={form.price} onChange={handleChange} required />
-                <input name="stock" type="number" min="0" placeholder="Estoque" value={form.stock} onChange={handleChange} required />
-                <button type="submit" disabled={isSaving}>
-                    {isEditing ? "Atualizar" : "Adicionar"}
-                </button>
-                {isEditing && (
-                    <button type="button" onClick={handleCancel}>
-                        Cancelar
-                    </button>
-                )}
-            </form>
-            <p>Criar, editar e excluir exigem perfil admin.</p>
-            {actionError && <p role="alert">{actionError}</p>}
-            <AsyncState isLoading={isLoading} error={error} onRetry={reload}>
-                <p>
-                    X-Cache: <strong>{cache ?? "n/d"}</strong>
+            <div className="card card-sm" style={{ marginBottom: "1.5rem" }}>
+                <h3 style={{ marginBottom: "1rem" }}>{isEditing ? "✏️ Editar produto" : "➕ Adicionar produto"}</h3>
+                <p style={{ fontSize: "0.78rem", color: "var(--text-muted)", marginBottom: "0.75rem" }}>
+                    Criar, editar e excluir exigem perfil admin.
                 </p>
-                <ul>
-                    {items.map((product) => (
-                        <li key={product.id}>
-                            {product.name} - {product.category} - R$ {Number(product.price).toFixed(2)} ({product.stock} em estoque){" "}
-                            <button type="button" onClick={() => handleEdit(product)}>
-                                Editar
-                            </button>{" "}
-                            <button type="button" onClick={() => handleDelete(product.id)}>
-                                Excluir
+                <form onSubmit={handleSubmit}>
+                    <div className="form-row">
+                        <input name="name"        placeholder="Nome *"      value={form.name}        onChange={handleChange} required />
+                        <input name="category"    placeholder="Categoria *" value={form.category}    onChange={handleChange} required />
+                        <input name="description" placeholder="Descrição"   value={form.description} onChange={handleChange} />
+                    </div>
+                    <div className="form-row" style={{ marginTop: "0.5rem" }}>
+                        <input name="price" type="number" step="0.01" min="0" placeholder="Preço *" value={form.price} onChange={handleChange} required />
+                        <input name="stock" type="number" min="0"             placeholder="Estoque"  value={form.stock} onChange={handleChange} required />
+                    </div>
+                    <div style={{ display: "flex", gap: "0.5rem", marginTop: "0.75rem" }}>
+                        <button type="submit" disabled={isSaving}>
+                            {isSaving ? "Salvando…" : isEditing ? "Atualizar" : "Adicionar"}
+                        </button>
+                        {isEditing && (
+                            <button type="button" className="btn btn-secondary" onClick={handleCancel}>
+                                Cancelar
                             </button>
+                        )}
+                    </div>
+                </form>
+                {actionError && <div className="alert alert-error" role="alert" style={{ marginTop: "0.75rem" }}>⚠ {actionError}</div>}
+            </div>
+
+            <AsyncState isLoading={isLoading} error={error} onRetry={reload}>
+                {cache && (
+                    <div style={{ marginBottom: "1rem" }}>
+                        <span className={`cache-badge ${cache === "HIT" ? "hit" : "miss"}`}>
+                            X-Cache: {cache}
+                        </span>
+                    </div>
+                )}
+                <ul className="item-list">
+                    {items.map((product) => (
+                        <li key={product.id} className="item-card">
+                            <div className="item-card-info">
+                                <span className="item-card-title">🛍 {product.name}</span>
+                                <span className="item-card-sub">
+                                    <span className="badge badge-blue">{product.category}</span>
+                                    {" · "}R$ {Number(product.price).toFixed(2)}
+                                    {" · "}{product.stock} em estoque
+                                </span>
+                            </div>
+                            <div className="item-card-actions">
+                                <button type="button" className="btn btn-secondary btn-sm" onClick={() => handleEdit(product)}>
+                                    Editar
+                                </button>
+                                <button type="button" className="btn btn-danger btn-sm" onClick={() => handleDelete(product.id)}>
+                                    Excluir
+                                </button>
+                            </div>
                         </li>
                     ))}
                 </ul>
+                {items.length === 0 && (
+                    <div className="empty-state">
+                        <span className="empty-state-icon">🛒</span>
+                        <span>Nenhum produto cadastrado.</span>
+                    </div>
+                )}
                 <Pagination page={page} next={next} total={total} onPrevious={goPrevious} onNext={goNext} />
             </AsyncState>
         </>

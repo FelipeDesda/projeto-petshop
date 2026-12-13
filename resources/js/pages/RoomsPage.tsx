@@ -12,7 +12,10 @@ interface RoomsData {
 }
 
 const loadRooms = async (signal: AbortSignal): Promise<RoomsData> => {
-    const [all, mine] = await Promise.all([roomsApi.list(1, 20, { signal }), listMeRooms({ signal })]);
+    const [all, mine] = await Promise.all([
+        roomsApi.list(1, 20, { signal }),
+        listMeRooms({ signal }),
+    ]);
     return { rooms: all.page.data, memberIds: mine.map(({ id }) => id) };
 };
 
@@ -30,24 +33,27 @@ const RoomsForm = ({ rooms, memberIds, onSaved }: RoomsFormProps) => {
 
     const toggle = (roomId: number): void => {
         setSelected((current) => {
-            const nextSelected = new Set(current);
-            if (nextSelected.has(roomId)) {
-                nextSelected.delete(roomId);
-                return nextSelected;
+            const next = new Set(current);
+            if (next.has(roomId)) {
+                next.delete(roomId);
+                return next;
             }
-            nextSelected.add(roomId);
-            return nextSelected;
+            next.add(roomId);
+            return next;
         });
     };
 
     const handleSave = async (): Promise<void> => {
-        const toJoin = rooms.filter(({ id }) => selected.has(id) && !memberIds.includes(id));
-        const toLeave = rooms.filter(({ id }) => !selected.has(id) && memberIds.includes(id));
+        const toJoin  = rooms.filter(({ id }) =>  selected.has(id) && !memberIds.includes(id));
+        const toLeave = rooms.filter(({ id }) => !selected.has(id) &&  memberIds.includes(id));
         setIsSaving(true);
         setError(null);
         setMessage(null);
         try {
-            await Promise.all([...toJoin.map(({ id }) => joinRoom(id)), ...toLeave.map(({ id }) => leaveRoom(id))]);
+            await Promise.all([
+                ...toJoin.map(({ id }) => joinRoom(id)),
+                ...toLeave.map(({ id }) => leaveRoom(id)),
+            ]);
             setMessage("Salas atualizadas.");
             onSaved();
         } catch (err) {
@@ -59,39 +65,63 @@ const RoomsForm = ({ rooms, memberIds, onSaved }: RoomsFormProps) => {
 
     return (
         <>
-            <ul>
+            <ul className="check-list">
                 {rooms.map(({ id, name, description }) => (
-                    <li key={id}>
-                        <label>
-                            <input type="checkbox" checked={selected.has(id)} onChange={() => toggle(id)} /> {name}
-                            {description ? ` - ${description}` : ""}
-                        </label>
+                    <li key={id} className="check-item" onClick={() => toggle(id)}>
+                        <input
+                            type="checkbox"
+                            checked={selected.has(id)}
+                            onChange={() => toggle(id)}
+                            onClick={(e) => e.stopPropagation()}
+                        />
+                        <div>
+                            <div className="check-item-label">💬 {name}</div>
+                            {description && <div className="check-item-desc">{description}</div>}
+                        </div>
+                        {memberIds.includes(id) && (
+                            <span className="badge badge-teal" style={{ marginLeft: "auto" }}>Membro</span>
+                        )}
                     </li>
                 ))}
             </ul>
-            {rooms.length === 0 && <p>Nenhuma sala disponível.</p>}
-            <button type="button" onClick={handleSave} disabled={isSaving}>
-                {isSaving ? "Salvando…" : "Salvar"}
-            </button>
-            {error && <p role="alert">{error}</p>}
-            {message && <p role="status">{message}</p>}
+            {rooms.length === 0 && (
+                <div className="empty-state">
+                    <span className="empty-state-icon">💬</span>
+                    <span>Nenhuma sala disponível.</span>
+                </div>
+            )}
+            <div style={{ marginTop: "1.25rem", display: "flex", gap: "0.75rem", alignItems: "center" }}>
+                <button type="button" onClick={handleSave} disabled={isSaving}>
+                    {isSaving ? "Salvando…" : "Salvar seleção"}
+                </button>
+            </div>
+            {error   && <div className="alert alert-error"   role="alert"  style={{ marginTop: "0.75rem" }}>⚠ {error}</div>}
+            {message && <div className="alert alert-success" role="status" style={{ marginTop: "0.75rem" }}>✓ {message}</div>}
         </>
     );
 };
 
 const RoomsContent = () => {
     const { data, error, isLoading, reload } = useAxios(loadRooms);
-
     return (
         <AsyncState isLoading={isLoading} error={error} onRetry={reload}>
-            {data && <RoomsForm key={data.memberIds.join(",")} rooms={data.rooms} memberIds={data.memberIds} onSaved={reload} />}
+            {data && (
+                <RoomsForm
+                    key={data.memberIds.join(",")}
+                    rooms={data.rooms}
+                    memberIds={data.memberIds}
+                    onSaved={reload}
+                />
+            )}
         </AsyncState>
     );
 };
 
 const RoomsPage = () => (
     <Page title="Minhas salas">
-        <RoomsContent />
+        <div className="card">
+            <RoomsContent />
+        </div>
     </Page>
 );
 

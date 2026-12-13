@@ -34,7 +34,7 @@ const ProfileForm = ({ user }: ProfileFormProps) => {
         setMessage(null);
         try {
             await updateMe({ name: form.name, email: form.email, phone: form.phone || null });
-            setMessage("Perfil atualizado.");
+            setMessage("Perfil atualizado com sucesso.");
         } catch (err) {
             setError(getErrorMessage(err));
             nameInputRef.current?.focus();
@@ -44,28 +44,30 @@ const ProfileForm = ({ user }: ProfileFormProps) => {
     };
 
     return (
-        <form onSubmit={handleSubmit}>
+        <form onSubmit={handleSubmit} style={{ maxWidth: 480 }}>
             <label>
-                Nome <input ref={nameInputRef} name="name" value={form.name} onChange={handleChange} required />
+                Nome
+                <input ref={nameInputRef} name="name" value={form.name} onChange={handleChange} required />
             </label>
             <label>
-                E-mail <input name="email" type="email" value={form.email} onChange={handleChange} required />
+                E-mail
+                <input name="email" type="email" value={form.email} onChange={handleChange} required />
             </label>
             <label>
-                Telefone <input name="phone" value={form.phone} onChange={handleChange} />
+                Telefone
+                <input name="phone" value={form.phone} onChange={handleChange} placeholder="(11) 99999-0000" />
             </label>
             <button type="submit" disabled={isSaving}>
-                {isSaving ? "Salvando…" : "Salvar"}
+                {isSaving ? "Salvando…" : "Salvar alterações"}
             </button>
-            {error && <p role="alert">{error}</p>}
-            {message && <p role="status">{message}</p>}
+            {error   && <div className="alert alert-error"   role="alert"  style={{ marginTop: "1rem" }}>⚠ {error}</div>}
+            {message && <div className="alert alert-success" role="status" style={{ marginTop: "1rem" }}>✓ {message}</div>}
         </form>
     );
 };
 
 const ProfileContent = () => {
     const { data: user, error, isLoading, reload } = useAxios((signal) => getMe({ signal }));
-
     return (
         <AsyncState isLoading={isLoading} error={error} onRetry={reload}>
             {user && <ProfileForm user={user} />}
@@ -75,7 +77,9 @@ const ProfileContent = () => {
 
 const ProfilePage = () => (
     <Page title="Meu perfil">
-        <ProfileContent />
+        <div className="card">
+            <ProfileContent />
+        </div>
     </Page>
 );
 
