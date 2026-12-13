@@ -20,14 +20,25 @@ const Results = ({ query }: ResultsProps) => {
 
     return (
         <AsyncState isLoading={isLoading} error={error} onRetry={reload}>
-            <ul>
+            <ul className="item-list">
                 {items.map(({ id, name, category, price }) => (
-                    <li key={id}>
-                        {name} - {category} - R$ {Number(price).toFixed(2)}
+                    <li key={id} className="item-card">
+                        <div className="item-card-info">
+                            <span className="item-card-title">🛍 {name}</span>
+                            <span className="item-card-sub">
+                                <span className="badge badge-blue">{category}</span>
+                                {" · "}R$ {Number(price).toFixed(2)}
+                            </span>
+                        </div>
                     </li>
                 ))}
             </ul>
-            {items.length === 0 && <p>Nenhum produto encontrado.</p>}
+            {items.length === 0 && (
+                <div className="empty-state">
+                    <span className="empty-state-icon">🔍</span>
+                    <span>Nenhum produto encontrado para "{query}".</span>
+                </div>
+            )}
             <Pagination page={page} next={next} total={total} onPrevious={goPrevious} onNext={goNext} />
         </AsyncState>
     );
@@ -43,15 +54,33 @@ const SearchContent = () => {
 
     return (
         <>
-            <input type="search" placeholder="Buscar produtos…" value={text} onChange={handleChange} />
-            {query === "" ? <p>Digite para buscar.</p> : <Results key={query} query={query} />}
+            <div className="search-bar">
+                <span className="search-icon">🔍</span>
+                <input
+                    type="search"
+                    placeholder="Buscar produtos por nome, categoria…"
+                    value={text}
+                    onChange={handleChange}
+                />
+            </div>
+            {query === ""
+                ? (
+                    <div className="empty-state">
+                        <span className="empty-state-icon">🔍</span>
+                        <span>Digite para buscar produtos no catálogo.</span>
+                    </div>
+                )
+                : <Results key={query} query={query} />
+            }
         </>
     );
 };
 
 const SearchPage = () => (
     <Page title="Busca de produtos">
-        <SearchContent />
+        <div className="card">
+            <SearchContent />
+        </div>
     </Page>
 );
 

@@ -31,7 +31,8 @@ export default async function UpdateUserController(request, response) {
 
         await user.save();
 
-        return response.json(user);
+        const { password: _, ...safe } = user.toJSON();
+        return response.json(safe);
     } catch (error) {
         console.error(error);
 

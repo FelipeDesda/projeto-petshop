@@ -99,7 +99,7 @@ export const createCrudApi = <T, TCreate, TUpdate = Partial<TCreate>>(resource: 
 });
 
 export const usersApi = createCrudApi<User, CreateUser, UpdateUser>("users");
-export const petsApi = createCrudApi<Pet, CreatePet, UpdatePet>("pets", "me/pets");
+export const petsApi = createCrudApi<Pet, CreatePet, UpdatePet>("me/pets");
 export const productsApi = createCrudApi<Product, CreateProduct, UpdateProduct>("products");
 export const roomsApi = createCrudApi<Room, CreateRoom, UpdateRoom>("rooms");
 

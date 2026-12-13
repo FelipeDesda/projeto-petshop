@@ -40,36 +40,43 @@ const ChatRoom = ({ roomId }: ChatRoomProps) => {
         return last.data;
     }, [roomId]);
 
-    const historyMessages: DisplayMessage[] = (history.data ?? []).map(({ id, id_user, text: messageText, author }) => ({
-        key: `h${id}`,
-        userId: id_user,
-        userName: author?.name ?? `Usuário ${id_user}`,
-        text: messageText
-    }));
+    const historyMessages: DisplayMessage[] = (history.data ?? []).map(
+        ({ id, id_user, text: messageText, author }) => ({
+            key: `h${id}`,
+            userId: id_user,
+            userName: author?.name ?? `Usuário ${id_user}`,
+            text: messageText,
+        })
+    );
     const messages = [...historyMessages, ...live];
 
     const knownNames: Record<number, string> = { ...names };
-    historyMessages.forEach(({ userId, userName }) => {
-        knownNames[userId] = userName;
-    });
-    const typingLabel = typingIds.map((userId) => knownNames[userId] ?? `Usuário ${userId}`).join(", ");
+    historyMessages.forEach(({ userId, userName }) => { knownNames[userId] = userName; });
+    const typingLabel = typingIds
+        .map((userId) => knownNames[userId] ?? `Usuário ${userId}`)
+        .join(", ");
 
     useEffect(() => {
         const socket: ChatSocket = io({ withCredentials: true });
         socketRef.current = socket;
 
-        const handleConnectError = (error: Error): void => {
-            setSocketError(error.message);
-        };
-        const handleServerError = ({ error }: { error: string }): void => {
-            setSocketError(error);
-        };
-        const handleMessage = ({ roomId: eventRoomId, userId, text: messageText, sent_at }: { roomId: number; userId: number; text: string; sent_at: string }): void => {
+        const handleConnectError = (error: Error): void => { setSocketError(error.message); };
+        const handleServerError = ({ error }: { error: string }): void => { setSocketError(error); };
+
+        const handleMessage = ({ roomId: eventRoomId, userId, text: messageText, sent_at }: {
+            roomId: number; userId: number; text: string; sent_at: string;
+        }): void => {
             if (eventRoomId !== roomId) return;
-            setLive((current) => [...current, { key: `l${sent_at}-${current.length}`, userId, userName: `Usuário ${userId}`, text: messageText }]);
+            setLive((current) => [
+                ...current,
+                { key: `l${sent_at}-${current.length}`, userId, userName: `Usuário ${userId}`, text: messageText },
+            ]);
             setTypingIds((current) => current.filter((id) => id !== userId));
         };
-        const handleTyping = ({ roomId: eventRoomId, userId, typing }: { roomId: number; userId: number; typing: boolean }): void => {
+
+        const handleTyping = ({ roomId: eventRoomId, userId, typing }: {
+            roomId: number; userId: number; typing: boolean;
+        }): void => {
             if (eventRoomId !== roomId) return;
             setTypingIds((current) => {
                 const others = current.filter((id) => id !== userId);
@@ -95,7 +102,10 @@ const ChatRoom = ({ roomId }: ChatRoomProps) => {
     }, [messages.length]);
 
     useEffect(() => {
-        const authors = (history.data ?? []).reduce<Record<number, string>>((acc, { id_user, author }) => (author ? { ...acc, [id_user]: author.name } : acc), {});
+        const authors = (history.data ?? []).reduce<Record<number, string>>(
+            (acc, { id_user, author }) => (author ? { ...acc, [id_user]: author.name } : acc),
+            {}
+        );
         setNames(authors);
     }, [history.data]);
 
@@ -119,19 +129,38 @@ const ChatRoom = ({ roomId }: ChatRoomProps) => {
 
     return (
         <AsyncState isLoading={history.isLoading} error={history.error} onRetry={history.reload}>
-            <div className="messages" style={{ maxHeight: 320, overflowY: "auto" }}>
+            <div className="chat-messages">
                 {messages.map(({ key, userName, text: messageText }) => (
-                    <p key={key}>
-                        <strong>{userName}:</strong> {messageText}
-                    </p>
+                    <div key={key} className="chat-bubble-wrap">
+                        <span className="chat-bubble-author">{userName}</span>
+                        <span className="chat-bubble incoming">{messageText}</span>
+                    </div>
                 ))}
-                {messages.length === 0 && <p>Nenhuma mensagem ainda.</p>}
+                {messages.length === 0 && (
+                    <div className="empty-state" style={{ padding: "1.5rem" }}>
+                        <span className="empty-state-icon">💬</span>
+                        <span>Nenhuma mensagem ainda. Diga olá!</span>
+                    </div>
+                )}
                 <div ref={bottomRef} />
             </div>
-            {typingLabel && <p aria-live="polite">{typingLabel} está digitando…</p>}
-            {socketError && <p role="alert">{socketError}</p>}
-            <form onSubmit={handleSend}>
-                <input value={text} onChange={handleTextChange} placeholder="Mensagem" />
+
+            <div className="chat-typing-indicator" aria-live="polite">
+                {typingLabel ? `${typingLabel} está digitando…` : ""}
+            </div>
+
+            {socketError && (
+                <div className="alert alert-error" role="alert" style={{ marginBottom: "0.5rem" }}>
+                    ⚠ {socketError}
+                </div>
+            )}
+
+            <form onSubmit={handleSend} className="chat-input-row">
+                <input
+                    value={text}
+                    onChange={handleTextChange}
+                    placeholder="Digite uma mensagem…"
+                />
                 <button type="submit">Enviar</button>
             </form>
         </AsyncState>
@@ -149,23 +178,33 @@ const ChatContent = () => {
 
     return (
         <AsyncState isLoading={isLoading} error={error} onRetry={reload}>
-            <select value={roomId ?? 0} onChange={handleRoomChange}>
-                <option value={0}>Escolha uma sala</option>
-                {(rooms ?? []).map(({ id, name }) => (
-                    <option key={id} value={id}>
-                        {name}
-                    </option>
-                ))}
-            </select>
-            {(rooms ?? []).length === 0 && <p>Você não participa de nenhuma sala. Entre em uma em Salas.</p>}
-            {roomId !== null && <ChatRoom key={roomId} roomId={roomId} />}
+            <div className="chat-room-select">
+                <select value={roomId ?? 0} onChange={handleRoomChange}>
+                    <option value={0}>💬 Escolha uma sala…</option>
+                    {(rooms ?? []).map(({ id, name }) => (
+                        <option key={id} value={id}>{name}</option>
+                    ))}
+                </select>
+                {(rooms ?? []).length === 0 && (
+                    <p style={{ marginTop: "0.75rem", fontSize: "0.875rem", color: "var(--text-muted)" }}>
+                        Você não participa de nenhuma sala. <a href="/rooms.html">Entre em uma em Salas.</a>
+                    </p>
+                )}
+            </div>
+            {roomId !== null && (
+                <div className="chat-layout">
+                    <ChatRoom key={roomId} roomId={roomId} />
+                </div>
+            )}
         </AsyncState>
     );
 };
 
 const ChatPage = () => (
     <Page title="Chat">
-        <ChatContent />
+        <div className="card">
+            <ChatContent />
+        </div>
     </Page>
 );
 

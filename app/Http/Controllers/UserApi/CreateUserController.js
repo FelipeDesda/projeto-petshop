@@ -33,7 +33,8 @@ export default async function CreateUserController(request, response) {
             phone: phone || null
         });
 
-        return response.status(201).json(user);
+        const { password: _, ...safe } = user.toJSON();
+        return response.status(201).json(safe);
     } catch (error) {
         console.error(error);
 

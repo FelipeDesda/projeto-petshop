@@ -40,14 +40,12 @@ export default createCommand({
         for (const user of users) {
             for (let j = 1; j <= 2; j++) {
                 await AddressModel.findOrCreate({
-                    where: { id_user: user.id, street: `Rua Seed ${j}` },
+                    where: { id_user: user.id, name: `Rua Seed ${j}` },
                     defaults: {
                         id_user: user.id,
-                        street: `Rua Seed ${j}`,
-                        city: "Cidade Seed",
-                        state: "SP",
-                        zip: `1300000${j}`,
-                        number: `${j * 10}`
+                        name: `Rua Seed ${j}`,
+                        district: `Bairro Seed ${j}`,
+                        city: "Cidade Seed"
                     }
                 });
                 await PetModel.findOrCreate({
@@ -57,7 +55,7 @@ export default createCommand({
                         name: `Pet ${j}`,
                         species: j % 2 === 0 ? "cat" : "dog",
                         breed: "SRD",
-                        age: j
+                        birth_date: `202${j}-01-01`
                     }
                 });
             }

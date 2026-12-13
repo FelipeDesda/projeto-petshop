@@ -62,36 +62,96 @@ const LoginPage = () => {
     };
 
     return (
-        <main>
-            <h1>{isRegister ? "Cadastro" : "Entrar"}</h1>
-            <p>
-                <button type="button" onClick={handleShowLogin} disabled={!isRegister}>Login</button>{" "}
-                <button type="button" onClick={handleShowRegister} disabled={isRegister}>Cadastro</button>
-            </p>
-            <form onSubmit={handleSubmit}>
-                {isRegister && (
+        <div className="login-wrap">
+            <div className="login-card">
+                <div className="login-logo">
+                    <div className="login-logo-icon">🐾</div>
+                    <h1 className="login-title">PetShop</h1>
+                    <p className="login-subtitle">
+                        {isRegister ? "Crie sua conta" : "Bem-vindo de volta"}
+                    </p>
+                </div>
+
+                <div className="login-tabs">
+                    <button
+                        type="button"
+                        className={`login-tab${!isRegister ? " active" : ""}`}
+                        onClick={handleShowLogin}
+                    >
+                        Entrar
+                    </button>
+                    <button
+                        type="button"
+                        className={`login-tab${isRegister ? " active" : ""}`}
+                        onClick={handleShowRegister}
+                    >
+                        Cadastro
+                    </button>
+                </div>
+
+                <form onSubmit={handleSubmit}>
+                    {isRegister && (
+                        <label>
+                            Nome
+                            <input
+                                name="name"
+                                value={form.name}
+                                onChange={handleChange}
+                                placeholder="Seu nome completo"
+                                required
+                            />
+                        </label>
+                    )}
                     <label>
-                        Nome <input name="name" value={form.name} onChange={handleChange} required />
+                        E-mail
+                        <input
+                            name="email"
+                            type="email"
+                            value={form.email}
+                            onChange={handleChange}
+                            placeholder="seu@email.com"
+                            required
+                        />
                     </label>
-                )}
-                <label>
-                    E-mail <input name="email" type="email" value={form.email} onChange={handleChange} required />
-                </label>
-                <label>
-                    Senha <input name="password" type="password" value={form.password} onChange={handleChange} required />
-                </label>
-                {isRegister && (
                     <label>
-                        Telefone <input name="phone" value={form.phone} onChange={handleChange} />
+                        Senha
+                        <input
+                            name="password"
+                            type="password"
+                            value={form.password}
+                            onChange={handleChange}
+                            placeholder="••••••••"
+                            required
+                        />
                     </label>
+                    {isRegister && (
+                        <label>
+                            Telefone
+                            <input
+                                name="phone"
+                                value={form.phone}
+                                onChange={handleChange}
+                                placeholder="(11) 99999-0000"
+                            />
+                        </label>
+                    )}
+                    <button type="submit" disabled={isLoading} style={{ width: "100%", marginTop: "0.5rem" }}>
+                        {isLoading ? "Aguarde…" : isRegister ? "Criar conta" : "Entrar"}
+                    </button>
+                </form>
+
+                {error && (
+                    <div className="alert alert-error" role="alert" style={{ marginTop: "1rem" }}>
+                        ⚠ {error}
+                    </div>
                 )}
-                <button type="submit" disabled={isLoading}>
-                    {isLoading ? "Enviando…" : isRegister ? "Cadastrar" : "Entrar"}
-                </button>
-            </form>
-            {error && <p role="alert">{error}</p>}
-            {message && <p role="status">{message}</p>}
-        </main>
+                {message && (
+                    <div className="alert alert-success" role="status" style={{ marginTop: "1rem" }}>
+                        ✓ {message}
+                    </div>
+                )}
+            </div>
+        </div>
     );
 };
 

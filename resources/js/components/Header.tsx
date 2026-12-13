@@ -6,14 +6,14 @@ interface HeaderProps {
 }
 
 const links: ReadonlyArray<{ href: string; label: string }> = [
-    { href: "/users.html", label: "Usuários" },
-    { href: "/profile.html", label: "Perfil" },
-    { href: "/upload.html", label: "Imagem" },
-    { href: "/pets.html", label: "Pets" },
+    { href: "/users.html",    label: "Usuários" },
+    { href: "/profile.html",  label: "Perfil" },
+    { href: "/upload.html",   label: "Imagem" },
+    { href: "/pets.html",     label: "Pets" },
     { href: "/products.html", label: "Produtos" },
-    { href: "/rooms.html", label: "Salas" },
-    { href: "/search.html", label: "Busca" },
-    { href: "/chat.html", label: "Chat" }
+    { href: "/rooms.html",    label: "Salas" },
+    { href: "/search.html",   label: "Busca" },
+    { href: "/chat.html",     label: "Chat" },
 ];
 
 export const Header = ({ userName }: HeaderProps) => {
@@ -34,19 +34,22 @@ export const Header = ({ userName }: HeaderProps) => {
 
     return (
         <header className="header">
-            <strong>PetShop</strong>
-            <nav>
+            <span className="header-brand">🐾 PetShop</span>
+            <nav className="header-nav">
                 {links.map(({ href, label }) => (
-                    <a key={href} href={href}>
-                        {label}
-                    </a>
+                    <a key={href} href={href}>{label}</a>
                 ))}
             </nav>
-            <span>{userName ?? ""}</span>
-            <button type="button" onClick={handleLogout} disabled={isLoggingOut}>
+            {userName && <span className="header-user">{userName}</span>}
+            <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                onClick={handleLogout}
+                disabled={isLoggingOut}
+            >
                 {isLoggingOut ? "Saindo…" : "Sair"}
             </button>
-            {error && <span role="alert">{error}</span>}
+            {error && <span role="alert" className="alert alert-error btn-sm">{error}</span>}
         </header>
     );
 };
