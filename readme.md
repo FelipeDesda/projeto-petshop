@@ -3,8 +3,8 @@
 <!-- A preencher pelo grupo -->
 | Nome | RA/Matrícula |
 | ---- | ------------ |
-| _a preencher_ | _a preencher_ |
-| _a preencher_ | _a preencher_ |
+| Felipe Damasceno | 6325128 |
+
 
 Documentação complementar: [`docs/modelo.md`](docs/modelo.md) (modelo de dados) e [`docs/arquitetura.md`](docs/arquitetura.md) (entrypoints, redes, portas e caminho da mensagem do chat).
 
@@ -38,12 +38,12 @@ Documentação complementar: [`docs/modelo.md`](docs/modelo.md) (modelo de dados
 Arquitetura:
 
 ```txt
-Host -> Nginx -> nodeweb (REST)        -> PostgreSQL / Redis / Elasticsearch / RabbitMQ
-              -> nodewebsocket (chat)  -> RabbitMQ (fanout) -> workers -> PostgreSQL / Elasticsearch
-Host -> nodemcp (MCP, :3010)
+Host -> Nginx -> Node Web Server -> PostgreSQL
+                         |
+                       Redis
 ```
 
-O `nodeweb` e o `nodewebsocket` não são publicados no host. O acesso externo acontece pelo Nginx em `http://localhost:8080`. Diagramas em `docs/arquitetura.md`.
+O Node.js não é publicado diretamente no host. O acesso externo acontece pelo Nginx em `http://localhost:8080`.
 
 ## 2. Pré-requisitos
 
@@ -52,13 +52,13 @@ O `nodeweb` e o `nodewebsocket` não são publicados no host. O acesso externo a
 - PostgreSQL 17 ou superior, caso rode localmente sem Docker.
 - Arquivo `.env` somente se desejar sobrescrever as variáveis padrão.
 
-O `docker-compose.yml` exige cinco variáveis sem valor padrão: `POSTGRES_PASSWORD`, `JWT_SECRET`, `ADMIN_PASSWORD`, `RABBITMQ_PASSWORD` e `GRAFANA_PASSWORD`. Sem elas, `docker compose config` falha. Crie o `.env` a partir do exemplo e troque os valores `troque-...`:
+Crie o `.env` a partir do exemplo quando quiser customizar:
 
 ```sh
 cp .env.example .env
 ```
 
-O `.env` está no `.gitignore` e não é versionado. O `.env.docker` é versionado, mas contém só `IS_DOCKER=true`. Nunca comite senhas, tokens ou chaves reais.
+Nunca comite senhas, tokens ou chaves reais no repositório.
 
 ## 3. Como Subir
 
@@ -94,26 +94,25 @@ Entrypoint do servidor web:
 node _web.js
 ```
 
-Os cinco entrypoints são `_web.js`, `_websocket.js`, `_worker.js`, `_mcp.js` e `_command.js`.
-
-Comandos (`app/Commands`): `migrate`, `seed` e `reindex`. O serviço `nodecommand` (profile `cli`, efêmero) já tem `node _command.js` como entrypoint, então só o nome do comando é passado. O serviço se chama `nodecommand` no compose (não `nodecommand-container`).
+Entrypoint de CLI:
 
 ```sh
-docker compose run --rm nodecommand migrate   # equivale a: node _command.js migrate
-docker compose run --rm nodecommand seed
-docker compose run --rm nodecommand reindex   # reindexa produtos no Elasticsearch
+node command.js
 ```
 
-Sem Docker: `node _command.js <migrate|seed|reindex>`.
+Executar migrations manualmente:
 
-Ao subir o `nodeweb`, o entrypoint aguarda Postgres, RabbitMQ e Elasticsearch e executa `node _command.js migrate` antes de iniciar o servidor.
+```sh
+node command.js migrate
+```
 
-Usuários de teste:
+Via Docker:
 
-- Admin: criado pelo `migrate` com `ADMIN_EMAIL` (padrão `admin@petshop.local`) e `ADMIN_PASSWORD` do `.env`.
-- Seed: `user1@seed.com`, `user2@seed.com` e `user3@seed.com`, senha `senha123` (`app/Commands/SeedCommand.js`).
+```sh
+docker compose --profile cli run --rm nodecli-container node command.js migrate
+```
 
-Aviso: o `SeedCommand` busca endereços por `street` e usa `zip`, `state` e `number`, campos que `AddressModel` não tem (`name`, `district`, `city`). Os usuários são criados antes dessa etapa, mas o comando deve falhar ao criar endereços. O seed não foi executado (a executar).
+Ao subir o container web, o entrypoint também executa `node command.js migrate` antes de iniciar o servidor, para que `docker compose up --build` funcione em uma base limpa.
 
 ## 5. Entidades e Relacionamentos
 
@@ -231,15 +230,20 @@ Exemplo: Atualizar um endereço
 
 ## 7. Login e JWT
 
-Depois das migrations, o admin inicial existe com `ADMIN_EMAIL` e `ADMIN_PASSWORD` do `.env`. Faça login pelo Nginx (prefixo `/api/`):
+Depois das migrations, um usuário inicial é criado:
 
-```sh
-curl -X POST http://localhost:8080/api/login \
-  -H "Content-Type: application/json" \
-  -d '{"email":"admin@petshop.local","password":"SUA_ADMIN_PASSWORD"}'
+```txt
+email: admin@petshop.local
+senha: admin123
 ```
 
-Observação: nos exemplos abaixo, use `http://localhost:8080/api/...` no lugar de `http://localhost:8080/...`. A autenticação do navegador e do WebSocket usa o cookie `auth_token`.
+Faça login:
+
+```sh
+curl -X POST http://localhost:8080/login \
+  -H "Content-Type: application/json" \
+  -d '{"email":"admin@petshop.local","password":"admin123"}'
+```
 
 Resposta (JWT contém `id` e `role`):
 
@@ -328,22 +332,27 @@ Validar containers:
 docker compose ps
 ```
 
-Logs (nomes dos serviços do compose):
+Validar logs:
 
 ```sh
-docker compose logs nodeweb nginx
-docker compose logs nodeworker-save-message nodeworker-sync-elastic
-docker compose logs nodemcp nodewebsocket
+docker compose logs nodeweb-container
+docker compose logs nginx-container
 ```
 
-Persistência e comandos:
+Inspecionar rede:
 
 ```sh
-docker compose restart postgres
-docker compose run --rm nodecommand migrate
+docker inspect projeto-petshop_backend-network
 ```
 
-O acesso à API ocorre pelo Nginx. O PostgreSQL não tem porta publicada no compose atual (só a `data-network`).
+Testar persistência:
+
+```sh
+docker compose restart postgres-container
+docker compose exec nodeweb-container node command.js migrate
+```
+
+O acesso à API ocorre pelo Nginx. Para inspeção do banco em ferramentas como Beekeeper Studio, o PostgreSQL está publicado em `localhost:6789`.
 
 Automação CI/CD:
 
@@ -366,59 +375,3 @@ Remover containers e volumes:
 ```sh
 docker compose down -v
 ```
-
-## 12. Provas e evidências
-
-Status: **a executar** (a stack completa não foi subida nesta etapa). Cada bloco mostra o comando; cole a saída real no lugar indicado. Não há saídas inventadas.
-
-### 12.1 Redes
-
-```sh
-docker network ls
-docker network inspect projeto-petshop_edge-network projeto-petshop_data-network --format '{{.Name}}: {{range .Containers}}{{.Name}} {{end}}'
-```
-
-Resultado esperado pelo `docker-compose.yml`: `edge-network` com nginx, nodeweb, nodewebsocket, nodemcp e grafana; `data-network` com os demais, exceto nginx e nodevitecompiler (sem rede). Saída obtida: _a executar_.
-
-### 12.2 Teste de conectividade com nc
-
-```sh
-# nginx está só na edge-network: não alcança o postgres
-docker compose exec nginx nc -zv postgres_host 5432     # esperado: falha (host desconhecido)
-# nodeweb está nas duas redes
-docker compose exec nodeweb nc -zv postgres_host 5432   # esperado: open
-docker compose exec nodeweb nc -zv rabbitmq_host 5672   # esperado: open
-```
-
-O `nc` existe nas imagens alpine (busybox). Saída obtida: _a executar_.
-
-### 12.3 Logs dos workers
-
-```sh
-docker compose logs nodeworker-save-message
-docker compose logs nodeworker-sync-elastic
-```
-
-Saída obtida: _a executar_.
-
-### 12.4 MCP: tools/list e tools/call
-
-O `nodemcp` usa Streamable HTTP em `POST http://localhost:3010/mcp` (stateless). Tools: `buscar_produto`, `listar_salas`, `ultimas_mensagens_da_sala`.
-
-```sh
-curl -s -X POST http://localhost:3010/mcp \
-  -H "Content-Type: application/json" -H "Accept: application/json, text/event-stream" \
-  -d '{"jsonrpc":"2.0","id":1,"method":"tools/list"}'
-
-curl -s -X POST http://localhost:3010/mcp \
-  -H "Content-Type: application/json" -H "Accept: application/json, text/event-stream" \
-  -d '{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"listar_salas","arguments":{}}}'
-```
-
-Na fase 1, `node _mcp.js` foi iniciado localmente e o `tools/list` via HTTP retornou as 3 tools (registrado no commit `c10c570`). O `tools/call` e a execução dentro do Docker: _a executar_.
-
-### 12.5 Por que só a porta 15672 do RabbitMQ é publicada
-
-- A `15672` é o painel de gerenciamento, usado no navegador para inspecionar filas e exchanges (`http://localhost:15672`, usuário `RABBITMQ_USER`).
-- A `5672` (AMQP) só é usada por nodeweb, nodewebsocket, workers e nodemcp, que estão na `data-network` e acessam `rabbitmq_host:5672`. Publicá-la no host exporia o broker sem necessidade.
-- A `data-network` é uma bridge comum (não `internal`), porque a publicação de portas não funciona em redes `internal`.

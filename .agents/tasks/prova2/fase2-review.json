@@ -1,0 +1,16 @@
+{
+  "reviewDoc": "/home/lipeco/projeto-petshop/.agents/tasks/prova2/fase2-review.md",
+  "findings": [
+    {
+      "id": "B2",
+      "summary": "COPY public falha em clone limpo: public/ esta no .gitignore e removido do indice; build do nodevitecompiler quebra e public-volume fica vazio. Mover estaticos para resources/ versionado e remover COPY public/publicDir.",
+      "file": "docker/node-vite/Dockerfile:6"
+    },
+    {
+      "id": "B3",
+      "summary": "Fallbacks versionados de segredos (JWT_SECRET, ADMIN_PASSWORD, GRAFANA_PASSWORD, POSTGRES_PASSWORD, RABBITMQ_PASSWORD) permitem forjar JWT/login admin sem .env. Usar ${VAR:?erro} sem valor padrao.",
+      "file": "docker-compose.yml:14-21"
+    }
+  ],
+  "verdict": "CHANGES_REQUESTED"
+}
